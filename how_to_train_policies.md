@@ -58,3 +58,55 @@ For `env_cfg.py`, we can directly look over `legged_robot_config.py`. It has def
   - `scales`: Scales of reward components. The bigger the absolute value of it is, the more powerful it will be to the policy.
 
 In `EnvCfgPPO.runner` class, `load_run` specifies the directory of checkpoint models, `checkpoint` specifies which checkpoint model to execute. To test the checkpoint model, `resume` must be True.
+
+## The basic logic of training
+
+Basically, the logic of training using legged_gym is the same as [gymnasium](https://github.com/openai/gym). And we can say that legged_gym has adopted some standards in gym (gymnasium).
+
+The basic steps of training in gym are shown below, and the key interfaces of gym and legged_gym are nearly the same:
+
+```python
+for i_episode in range(num_episodes): # train for a duration of num_episodes
+                # each episode
+                episode_return = 0
+                transition_dict = {
+                    "states":[],
+                    "actions":[],
+                    "next_states":[],
+                    "rewards":[],
+                    "dones":[]
+                }
+                # reset environment
+                state, _ = env.reset()
+                terminated, truncated = False, False
+                while not terminated and not truncated: # interaction loop
+                    # select action
+                    action = agent.take_action(state)
+                    # step the environment
+                    next_state, reward, terminated, truncated, _ = env.step(action)
+                    # store transition
+                    transition_dict["states"].append(state)
+                    transition_dict["actions"].append(action)
+                    transition_dict["next_states"].append(next_state)
+                    transition_dict["rewards"].append(reward)
+                    transition_dict["dones"].append(terminated)
+                    # update state
+                    state = next_state
+                    episode_return += reward
+                # episode finished
+                return_list.append(episode_return)
+                # update agent
+                agent.update(transition_dict)
+                # show mean return of last 10 episodes, every 10 episodes
+                if (i_episode+1) % 10 == 0:
+                    pbar.set_postfix({
+                        "episode":
+                        "%d" % (int(num_episodes/10)*i+i_episode+1),
+                        "return":
+                        "%.3f" % (np.mean(return_list[-10:]))
+                    })
+                # update pbar
+                pbar.update(1)
+    # return some useful info
+    return return_list
+```
